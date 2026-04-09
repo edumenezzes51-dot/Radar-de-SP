@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Radar de ofertas de supermercados em São Paulo - Economize nas compras do mês!">
+    <title>Radar SP | Ofertas de Supermercados em São Paulo</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        :root {
+            --bg: #0a0a12;
+            --bg-card: #12121f;
+            --primary: #00cc66;
+            --primary-dark: #00994d;
+            --secondary: #ff5f00;
+            --accent: #ffcc00;
+            --text: #f0f0f0;
+            --text-muted: #888;
+            --border: #1a1a2e;
+            --radius: 16px;
+            --shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            padding-bottom: 80px;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-card);
+            padding: 15px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .logo {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        .logo span { color: var(--secondary); }
+        .user-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 0.8rem;
+        }
+        .user-stats div { text-align: center; }
+
+        /* Pages */
+        .page { display: none; padding: 20px; max-width: 550px; margin: 0 auto; }
+        .page.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        h2 { text-align: center; color: var(--primary); margin-bottom: 20px; font-size: 1.2rem; }
+
+        /* Radar */
+        .radar-container {
+            width: 150px; height: 150px; margin: 0 auto 20px;
+            border-radius: 50%; border: 2px solid var(--primary);
+            position: relative; display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle, #1a2a1a, #0a0a12);
+        }
+        .scan-line {
+            position: absolute; width: 50%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary));
+            top: 50%; left: 50%; transform-origin: left;
+            animation: scan 4s linear infinite;
+        }
+        @keyframes scan { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* Filtros */
+        .filter-bar {
+            background: var(--bg-card);
+            padding: 12px;
+            border-radius: var(--radius);
+            margin-bottom: 15px;
+        }
+        .radius-control { margin-bottom: 12px; }
+        .radius-control label { display: flex; justify-content: space-between; font-size: 0.8rem; }
+        input[type="range"] { width: 100%; accent-color: var(--primary); margin-top: 5px; }
+        .category-filter { display: flex; gap: 8px; flex-wrap: wrap; }
+        .chip {
+            padding: 5px 12px; border-radius: 20px; background: var(--border);
+            font-size: 0.7rem; cursor: pointer;
+        }
+        .chip.active { background: var(--primary); color: #000; }
+
+        /* Cards de oferta */
+        .offer-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary);
+            transition: 0.2s;
+        }
+        .offer-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .store-icon {
+            width: 40px; height: 40px;
+            background: var(--border);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+        }
+        .store-name { font-weight: bold; font-size: 0.9rem; }
+        .distance { font-size: 0.65rem; color: var(--accent); }
+        .product-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .product-name { font-size: 0.95rem; }
+        .price { font-size: 1.2rem; font-weight: bold; color: var(--primary); }
+        .verified-badge {
+            font-size: 0.65rem;
+            background: var(--primary);
+            color: #000;
+            padding: 2px 6px;
+            border-radius: 12px;
+            display: inline-block;
+        }
+
+        /* Formulário */
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.75rem; margin-bottom: 5px; opacity: 0.7; }
+        input, select, textarea {
+            width: 100%; padding: 12px; border-radius: 12px;
+            border: 1px solid var(--border); background: var(--bg);
+            color: var(--text); font-size: 0.9rem;
+        }
+        .btn-primary {
+            background: var(--primary); color: #000; border: none;
+            width: 100%; padding: 14px; border-radius: 30px;
+            font-weight: bold; font-size: 1rem; cursor: pointer;
+        }
+        .btn-secondary {
+            background: var(--secondary); color: #fff; border: none;
+            width: 100%; padding: 12px; border-radius: 30px;
+            font-weight: bold; margin-top: 10px; cursor: pointer;
+        }
+
+        /* Carteira */
+        .wallet-card {
+            background: linear-gradient(135deg, #1a2a1a, #0a1a0a);
+            border-radius: var(--radius);
+            padding: 25px;
+            text-align: center;
+            margin-bottom: 20px;
+            border: 1px solid var(--primary);
+        }
+        .points { font-size: 2.5rem; font-weight: bold; color: var(--primary); }
+        .rank-badge {
+            background: var(--secondary);
+            color: #000;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        /* Ranking */
+        .ranking-list {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 15px;
+        }
+        .rank-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* Navegação */
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%;
+            background: var(--bg-card);
+            display: flex;
+            padding: 10px 0;
+            border-top: 1px solid var(--border);
+            z-index: 100;
+        }
+        .nav-btn {
+            flex: 1; text-align: center; color: var(--text-muted);
+            cursor: pointer; font-size: 0.7rem;
+        }
+        .nav-btn.active { color: var(--primary); }
+        .nav-btn span { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+
+        .toast {
+            position: fixed; bottom: 90px; left: 20px; right: 20px;
+            background: var(--primary); color: #000; padding: 12px;
+            border-radius: 40px; text-align: center; font-weight: bold;
+            z-index: 200; animation: fadeUp 0.3s;
+        }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .empty-state { text-align: center; padding: 40px; opacity: 0.6; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="logo">RADAR <span>SP</span></div>
+    <div class="user-stats">
+        <div>🏆 <span id="userRank">#--</span></div>
+        <div>⭐ <span id="userPoints">0</span></div>
+    </div>
+</div>
+
+<!-- Página Radar -->
+<div id="radarPage" class="page active">
+    <div class="radar-container">
+        <div class="scan-line"></div>
+        <span style="font-size: 2rem;">🛒</span>
+    </div>
+
+    <div class="filter-bar">
+        <div class="radius-control">
+            <label>📍 Raio de busca <span id="radiusValue">3</span> km</label>
+            <input type="range" id="radiusSlider" min="1" max="10" value="3">
+        </div>
+        <div class="category-filter" id="categoryFilter">
+            <span class="chip active" data-cat="all">Todos</span>
+            <span class="chip" data-cat="Mercearia">🍚 Mercearia</span>
+            <span class="chip" data-cat="Açougue">🥩 Açougue</span>
+            <span class="chip" data-cat="Hortifruti">🥬 Hortifruti</span>
+            <span class="chip" data-cat="Bebidas">🥤 Bebidas</span>
+            <span class="chip" data-cat="Padaria">🥖 Padaria</span>
+        </div>
+    </div>
+
+    <div id="offersList"></div>
+
+    <!-- Mensagem para incentivar postagem -->
+    <div id="callToAction" style="text-align: center; padding: 20px; opacity: 0.7;">
+        ⭐ Seja o primeiro a postar uma oferta no seu bairro!
+    </div>
+</div>
+
+<!-- Página Postar Oferta -->
+<div id="postPage" class="page">
+    <h2>➕ Postar Oferta</h2>
+    <div class="input-group">
+        <label>🏪 Nome do Supermercado</label>
+        <input type="text" id="storeName" placeholder="Ex: Supermercado Roldão - Vila Mariana">
+    </div>
+    <div class="input-group">
+        <label>🏷️ Produto</label>
+        <input type="text" id="productName" placeholder="Ex: Arroz Tio João 5kg">
+    </div>
+    <div class="input-group">
+        <label>💰 Preço (R$)</label>
+        <input type="number" id="productPrice" step="0.01" placeholder="0,00">
+    </div>
+    <div class="input-group">
+        <label>📂 Categoria</label>
+        <select id="productCategory">
+            <option>Mercearia</option><option>Açougue</option>
+            <option>Hortifruti</option><option>Bebidas</option><option>Padaria</option>
+        </select>
+    </div>
+    <div class="input-group">
+        <label>📍 Localização do Mercado</label>
+        <button class="btn-secondary" onclick="getStoreLocation()" style="margin-top: 0;">📱 Capturar localização</button>
+        <div id="locationStatus" style="font-size: 0.7rem; margin-top: 5px; color: var(--primary);"></div>
+    </div>
+    <button class="btn-primary" onclick="publishOffer()">🚀 Publicar Oferta +10 RC</button>
+    <p style="text-align: center; font-size: 0.7rem; margin-top: 10px; opacity: 0.6;">
+        ⭐ Ofertas verificadas por moderadores ganham destaque
+    </p>
+</div>
+
+<!-- Página Carteira & Ranking -->
+<div id="walletPage" class="page">
+    <div class="wallet-card">
+        <div>💰 SEUS RADAR COINS</div>
+        <div class="points" id="walletPoints">0</div>
+        <div>≈ <span id="ticketsCount">0</span> bilhetes para o sorteio mensal</div>
+        <div style="margin-top: 10px;"><span class="rank-badge" id="userRankBadge">Iniciante</span></div>
+    </div>
+
+    <h2>🏆 Ranking SP</h2>
+    <div class="ranking-list" id="rankingList">
+        <div style="text-align: center; padding: 20px;">Carregando ranking...</div>
+    </div>
+
+    <div style="margin-top: 20px;">
+        <h2>🎁 Sorteio Mensal</h2>
+        <div style="background: var(--bg-card); border-radius: var(--radius); padding: 15px; text-align: center;">
+            <div style="font-size: 2rem;">🎫</div>
+            <div>Cada publicação = 1 bilhete</div>
+            <div style="font-size: 0.8rem; margin-top: 5px;">Prêmio: R$ 50 em compras</div>
+            <div style="font-size: 0.7rem; margin-top: 10px;">Próximo sorteio: 1º de cada mês</div>
+        </div>
+    </div>
+</div>
+
+<nav class="bottom-nav">
+    <div class="nav-btn active" onclick="changePage('radarPage', this)"><span>📡</span>Radar</div>
+    <div class="nav-btn" onclick="changePage('postPage', this)"><span>➕</span>Postar</div>
+    <div class="nav-btn" onclick="changePage('walletPage', this)"><span>💰</span>Carteira</div>
+</nav>
+
+<script>
+    // ==================== CONFIGURAÇÃO INICIAL ====================
+    let currentUser = {
+        id: 'user_' + Math.random().toString(36).substr(2, 8),
+        name: 'Você',
+        points: parseInt(localStorage.getItem('userPoints') || '0'),
+        tickets: 0,
+        joinedAt: new Date().toISOString()
+    };
+    
+    let userLocation = null;
+    let offers = JSON.parse(localStorage.getItem('offers_sp') || '[]');
+    let users = JSON.parse(localStorage.getItem('users_sp') || '[]');
+    let currentRadius = 3;
+    let currentCategory = 'all';
+    
+    // Adicionar usuário atual ao ranking se não existir
+    if (!users.find(u => u.id === currentUser.id)) {
+        users.push({ id: currentUser.id, name: 'Você', points: currentUser.points, joinedAt: currentUser.joinedAt });
+        localStorage.setItem('users_sp', JSON.stringify(users));
+    }
+    
+    // Atualizar pontos do usuário no array
+    function updateUserPoints() {
+        let userIndex = users.findIndex(u => u.id === currentUser.id);
+        if (userIndex !== -1) {
+            users[userIndex].points = currentUser.points;
+        } else {
+            users.push({ id: currentUser.id, name: 'Você', points: currentUser.points, joinedAt: currentUser.joinedAt });
+        }
+        localStorage.setItem('users_sp', JSON.stringify(users));
+        localStorage.setItem('userPoints', currentUser.points);
+        updateUI();
+    }
+    
+    // Calcular bilhetes (1 bilhete = 100 pontos)
+    function updateTickets() {
+        currentUser.tickets = Math.floor(currentUser.points / 100);
+    }
+    
+    // ==================== GEOLOCALIZAÇÃO ====================
+    function initLocation() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    showToast('📍 Localização ativada! Vendo ofertas perto de você');
+                    renderOffers();
+                },
+                () => {
+                    showToast('⚠️ Ative a localização para ver ofertas próximas', true);
+                    renderOffers();
+                }
+            );
+        }
+    }
+    
+    let tempStoreLoc = null;
+    function getStoreLocation() {
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                tempStoreLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                document.getElementById('locationStatus').innerHTML = '✅ Localização capturada!';
+                showToast('📍 Localização do mercado salva');
+            },
+            () => showToast('Erro ao capturar localização', true)
+        );
+    }
+    
+    // ==================== CÁLCULO DE DISTÂNCIA ====================
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat/2)**2 + Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLon/2)**2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+    
+    // ==================== PUBLICAR OFERTA ====================
+    function publishOffer() {
+        const storeName = document.getElementById('storeName').value.trim();
+        const productName = document.getElementById('productName').value.trim();
+        const price = parseFloat(document.getElementById('productPrice').value);
+        const category = document.getElementById('productCategory').value;
+        
+        if (!storeName || !productName || !price || !tempStoreLoc) {
+            showToast('❌ Preencha todos os campos e capture a localização!', true);
+            return;
+        }
+        
+        const newOffer = {
+            id: Date.now(),
+            storeName,
+            productName,
+            price,
+            category,
+            location: { lat: tempStoreLoc.lat, lng: tempStoreLoc.lng },
+            timestamp: new Date().toISOString(),
+            userId: currentUser.id,
+            verified: false, // Aguarda moderação
+            views: 0
+        };
+        
+        offers.unshift(newOffer);
+        localStorage.setItem('offers_sp', JSON.stringify(offers));
+        
+        // Ganha pontos
+        currentUser.points += 10;
+        updateTickets();
+        updateUserPoints();
+        
+        showToast(`✅ Oferta publicada! +10 RC`);
+        
+        // Limpar formulário
+        document.getElementById('storeName').value = '';
+        document.getElementById('productName').value = '';
+        document.getElementById('productPrice').value = '';
+        tempStoreLoc = null;
+        document.getElementById('locationStatus').innerHTML = '';
+        
+        changePage('radarPage', document.querySelector('.nav-btn'));
+        renderOffers();
+    }
+    
+    // ==================== RENDERIZAR OFERTAS ====================
+    function renderOffers() {
+        const container = document.getElementById('offersList');
+        const cta = document.getElementById('callToAction');
+        
+        if (!userLocation) {
+            container.innerHTML = '<div class="empty-state">📍 Ativando GPS...</div>';
+            return;
+        }
+        
+        let filtered = offers.filter(o => o.location).map(o => {
+            o.distance = calculateDistance(userLocation.lat, userLocation.lng, o.location.lat, o.location.lng);
+            return o;
+        }).filter(o => o.distance <= currentRadius);
+        
+        if (currentCategory !== 'all') {
+            filtered = filtered.filter(o => o.category === currentCategory);
+        }
+        
+        filtered.sort((a, b) => a.distance - b.distance);
+        
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="empty-state">✨ Nenhuma oferta encontrada neste raio. Seja o primeiro a postar!</div>';
+            cta.style.display = 'block';
+            return;
+        }
+        
+        cta.style.display = 'none';
+        
+        container.innerHTML = filtered.map(offer => `
+            <div class="offer-card">
+                <div class="offer-header">
+                    <div class="store-icon">${getStoreIcon(offer.storeName)}</div>
+                    <div>
+                        <div class="store-name">${escapeHtml(offer.storeName)}</div>
+                        <div class="distance">📍 ${offer.distance < 1 ? Math.round(offer.distance*1000) + 'm' : offer.distance.toFixed(1) + 'km'} de você</div>
+                    </div>
+                </div>
+                <div class="product-row">
+                    <div>
+                        <div class="product-name">${escapeHtml(offer.productName)}</div>
+                        <div style="font-size:0.65rem; opacity:0.6;">${offer.category}</div>
+                    </div>
+                    <div class="price">R$ ${offer.price.toFixed(2)}</div>
+                </div>
+                <div style="margin-top: 8px;">
+                    ${offer.verified ? '<span class="verified-badge">✓ Verificado</span>' : '<span style="font-size:0.65rem; opacity:0.4;">⏳ Aguardando verificação</span>'}
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    function getStoreIcon(storeName) {
+        const name = storeName.toLowerCase();
+        if (name.includes('roldão') || name.includes('atacadão')) return '🏪';
+        if (name.includes('extra')) return '🛒';
+        if (name.includes('carrefour')) return '🏬';
+        if (name.includes('pão') || name.includes('açúcar')) return '🥖';
+        return '🏪';
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;');
+    }
+    
+    // ==================== RANKING ====================
+    function renderRanking() {
+        const sorted = [...users].sort((a, b) => b.points - a.points).slice(0, 10);
+        const container = document.getElementById('rankingList');
+        
+        if (sorted.length === 0) {
+            container.innerHTML = '<div style="text-align:center; padding:20px;">Seja o primeiro no ranking!</div>';
+            return;
+        }
+        
+        container.innerHTML = sorted.map((user, idx) => `
+            <div class="rank-item">
+                <div>${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx+1}º`} ${user.name}</div>
+                <div>⭐ ${user.points} RC</div>
+            </div>
+        `).join('');
+        
+        // Posição do usuário atual
+        const userRank = sorted.findIndex(u => u.id === currentUser.id) + 1;
+        document.getElementById('userRank').innerText = userRank || '--';
+        document.getElementById('userRankBadge').innerText = getRankTitle(userRank);
+    }
+    
+    function getRankTitle(rank) {
+        if (rank === 1) return '🏆 Lenda SP';
+        if (rank <= 3) return '🥇 Mestre Economizador';
+        if (rank <= 10) return '⭐ Economizador Prata';
+        if (rank <= 50) return '🌱 Aprendiz';
+        return 'Iniciante';
+    }
+    
+    // ==================== UI ====================
+    function updateUI() {
+        document.getElementById('userPoints').innerText = currentUser.points;
+        document.getElementById('walletPoints').innerText = currentUser.points;
+        document.getElementById('ticketsCount').innerText = currentUser.tickets;
+        renderRanking();
+    }
+    
+    function showToast(msg, isError = false) {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.style.background = isError ? '#ff4444' : '#00cc66';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
+    }
+    
+    function changePage(pageId, element) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(n => n.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+        element.classList.add('active');
+        
+        if (pageId === 'radarPage') renderOffers();
+        if (pageId === 'walletPage') updateUI();
+    }
+    
+    // Eventos
+    document.getElementById('radiusSlider')?.addEventListener('input', (e) => {
+        currentRadius = parseInt(e.target.value);
+        document.getElementById('radiusValue').innerText = currentRadius;
+        renderOffers();
+    });
+    
+    document.querySelectorAll('.chip').forEach(chip => {
+        chip.addEventListener('click', function() {
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            this.classList.add('active');
+            currentCategory = this.dataset.cat;
+            renderOffers();
+        });
+    });
+    
+    // ==================== INICIALIZAÇÃO ====================
+    function init() {
+        updateTickets();
+        updateUserPoints();
+        initLocation();
+        renderRanking();
+        updateUI();
+        
+        // Ofertas de exemplo para São Paulo
+        if (offers.length === 0) {
+            // Exemplo de oferta para mostrar como funciona
+            const exampleOffer = {
+                id: Date.now(),
+                storeName: "Supermercado Roldão - Vila Mariana",
+                productName: "Arroz Tio João 5kg",
+                price: 22.90,
+                category: "Mercearia",
+                location: { lat: -23.590, lng: -46.632 },
+                timestamp: new Date().toISOString(),
+                userId: "system",
+                verified: true,
+                views: 0
+            };
+            offers.push(exampleOffer);
+            localStorage.setItem('offers_sp', JSON.stringify(offers));
+        }
+    }
+    
+    // Exportar funções globais
+    window.changePage = changePage;
+    window.publishOffer = publishOffer;
+    window.getStoreLocation = getStoreLocation;
+    
+    init();
+</script>
+</body>
+</html>
