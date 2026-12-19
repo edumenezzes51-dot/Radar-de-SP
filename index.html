@@ -554,5 +554,135 @@ if(listaOfertas&&window.MutationObserver){
 melhorarCards();atualizarBadgeCesta();renderCesta();
 })();
 </script>
-</body>
-</html>
+
+
+<!-- Admin: exclusão de ofertas somente para o administrador -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+#adminBar{position:fixed;left:12px;bottom:92px;z-index:95}
+#adminBtn{background:#fff;color:#555;border:1px solid #ddd;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.14);cursor:pointer;opacity:.94}
+#adminBtn.admin-logado{color:#137333;border-color:#a8dab5}
+.admin-excluir{margin-top:10px;width:100%;background:#fff1f1;color:#b00020;border:1px solid #f0b4b4;padding:9px;border-radius:10px;font-weight:800;cursor:pointer;font-size:14px}
+.admin-excluir:disabled{opacity:.55;cursor:wait}
+</style>
+<script>
+(function(){
+'use strict';
+var ADMIN_EMAIL='edumenezzes51@gmail.com';
+var ehAdmin=false;
+var authAdmin=null;
+try{if(window.firebase&&firebase.auth)authAdmin=firebase.auth();}catch(e){authAdmin=null;}
+function avisar(msg){try{if(typeof showToast==='function'){showToast(msg);return;}}catch(e){}alert(msg);}
+var barra=document.createElement('div');barra.id='adminBar';
+var btnAdmin=document.createElement('button');btnAdmin.id='adminBtn';btnAdmin.type='button';btnAdmin.textContent='Admin';btnAdmin.title='Área do administrador';
+barra.appendChild(btnAdmin);document.body.appendChild(barra);
+function atualizarBotaoAdmin(){
+  btnAdmin.textContent=ehAdmin?'Admin ✓ · Sair':'Admin';
+  btnAdmin.className=ehAdmin?'admin-logado':'';
+  btnAdmin.title=ehAdmin?'Você está logado como administrador. Toque para sair.':'Área do administrador';
+}
+function ofertasExibidas(){
+  try{
+    if(typeof ofertasRemotas==='undefined'||!ofertasRemotas||!ofertasRemotas.length)return null;
+    var categoria=(typeof selectedCategory!=='undefined')?selectedCategory:'Todas';
+    if(categoria==='Todas')return ofertasRemotas.slice();
+    return ofertasRemotas.filter(function(o){return o.category===categoria;});
+  }catch(e){return null;}
+}
+function mesmoTexto(a,b){return String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();}
+async function adicionarBotoesExcluir(){
+  if(!ehAdmin)return;
+  var lista=document.getElementById('offersList');if(!lista||typeof db==='undefined'||!db)return;
+  var exibidas=ofertasExibidas();if(!exibidas)return;
+  var cards=Array.prototype.slice.call(lista.querySelectorAll('.offer-card'));
+  if(!cards.length||cards.length!==exibidas.length)return;
+  var docs;
+  try{
+    var snap=await db.collection('ofertas').orderBy('criadoEm','desc').limit(100).get();
+    docs=snap.docs.map(function(d){var dados=d.data()||{};dados._id=d.id;return dados;});
+  }catch(e){return;}
+  if(!ehAdmin)return;
+  var usados={};
+  exibidas.forEach(function(oferta,i){
+    var card=cards[i];
+    if(!card||!document.contains(card)||card.querySelector('.admin-excluir'))return;
+    var doc=null;
+    for(var j=0;j<docs.length;j++){
+      var d=docs[j];
+      if(usados[d._id])continue;
+      if(mesmoTexto(d.produto,oferta.productName)&&mesmoTexto(d.mercado,oferta.storeName)&&Number(d.preco)===Number(oferta.price)&&mesmoTexto(d.categoria,oferta.category)){doc=d;break;}
+    }
+    if(!doc)return;
+    usados[doc._id]=true;
+    var btn=document.createElement('button');
+    btn.type='button';btn.className='admin-excluir';btn.textContent='🗑️ Excluir';
+    btn.addEventListener('click',function(){excluirOferta(doc,btn);});
+    card.appendChild(btn);
+  });
+}
+async function excluirOferta(doc,btn){
+  if(!ehAdmin||!authAdmin||!authAdmin.currentUser||authAdmin.currentUser.email!==ADMIN_EMAIL||!authAdmin.currentUser.emailVerified){avisar('⚠️ Só o administrador logado pode excluir ofertas.');return;}
+  var ok=window.confirm('Excluir esta oferta de verdade?\n\n'+(doc.produto||'Oferta')+' — '+(doc.mercado||'')+'\n\nIsso apaga a oferta do banco para todo mundo e não tem desfazer.');
+  if(!ok)return;
+  btn.disabled=true;btn.textContent='Excluindo...';
+  try{
+    await db.collection('ofertas').doc(doc._id).delete();
+    avisar('🗑️ Oferta excluída de verdade.');
+    if(typeof carregarOfertasBanco==='function')await carregarOfertasBanco();
+    else if(typeof renderOffers==='function')renderOffers();
+  }catch(e){
+    btn.disabled=false;btn.textContent='🗑️ Excluir';
+    avisar('❌ Não consegui excluir a oferta.'+(e&&e.code==='permission-denied'?' Sem permissão: confira se você entrou com a conta do administrador.':(e&&e.message?' '+e.message:'')));
+  }
+}
+var timerAdmin=null;
+function agendarBotoes(){clearTimeout(timerAdmin);timerAdmin=setTimeout(adicionarBotoesExcluir,80);}
+var listaAdmin=document.getElementById('offersList');
+if(listaAdmin&&window.MutationObserver)new MutationObserver(agendarBotoes).observe(listaAdmin,{childList:true});
+btnAdmin.addEventListener('click',async function(){
+  if(!authAdmin){avisar('❌ Login admin indisponível agora. Recarregue a página e tente de novo.');return;}
+  if(ehAdmin){
+    try{await authAdmin.signOut();avisar('Você saiu da conta admin.');}catch(e){avisar('❌ Não consegui sair da conta admin.');}
+    return;
+  }
+  try{
+    sessionStorage.setItem('radarAdminLogin','1');
+    var provedor=new firebase.auth.GoogleAuthProvider();
+    provedor.setCustomParameters({prompt:'select_account'});
+    await authAdmin.signInWithPopup(provedor);
+  }catch(e){
+    if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')){
+      try{var p2=new firebase.auth.GoogleAuthProvider();p2.setCustomParameters({prompt:'select_account'});await authAdmin.signInWithRedirect(p2);return;}catch(e2){}
+    }
+    sessionStorage.removeItem('radarAdminLogin');
+    if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')avisar('❌ Não consegui entrar como admin.'+(e.message?' '+e.message:''));
+  }
+});
+if(authAdmin){
+  authAdmin.getRedirectResult().catch(function(e){if(e&&e.code)avisar('❌ Não consegui entrar como admin.'+(e.message?' '+e.message:''));});
+  authAdmin.onAuthStateChanged(function(user){
+    var tentou=false;
+    try{tentou=sessionStorage.getItem('radarAdminLogin')==='1';}catch(e){}
+    if(user&&user.email===ADMIN_EMAIL&&user.emailVerified){
+      ehAdmin=true;
+      try{sessionStorage.removeItem('radarAdminLogin');}catch(e){}
+      atualizarBotaoAdmin();
+      if(tentou)avisar('✅ Admin logado. O botão Excluir aparece em cada oferta.');
+      if(typeof renderOffers==='function')renderOffers();else agendarBotoes();
+    }else if(user){
+      ehAdmin=false;atualizarBotaoAdmin();
+      try{sessionStorage.removeItem('radarAdminLogin');}catch(e){}
+      authAdmin.signOut().catch(function(){});
+      if(tentou)avisar('⚠️ Esta conta não é a do administrador. Entre com '+ADMIN_EMAIL+'.');
+      if(typeof renderOffers==='function')renderOffers();
+    }else{
+      ehAdmin=false;atualizarBotaoAdmin();
+      document.querySelectorAll('.admin-excluir').forEach(function(b){b.remove();});
+    }
+  });
+}
+atualizarBotaoAdmin();
+agendarBotoes();
+})();
+</script>
+</body></html>
