@@ -300,5 +300,259 @@ renderRanking();
 getLocation();
 carregarOfertasBanco();
 </script>
+<!-- ===== FASE 2: comparativo entre mercados, cesta e QR da loja =====
+     Não grava nada novo no Firestore: usa as ofertas já carregadas e guarda
+     a cesta somente neste aparelho (localStorage). -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+.f2-badge-menor{display:inline-block;background:#16a34a;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;margin-bottom:6px;letter-spacing:.3px}
+.f2-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.f2-btn{border:2px solid #e5e7eb;background:#fff;color:#374151;font-family:inherit;font-weight:700;font-size:13px;padding:8px 12px;border-radius:12px;cursor:pointer}
+.f2-btn:active{transform:scale(.97)}
+.f2-btn-comparar{border-color:#16a34a;color:#15803d;background:#f0fdf4}
+.f2-btn-cesta{border-color:#f97316;color:#ea580c;background:#fff7ed}
+.f2-loja-banner{background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 4px 14px rgba(22,163,74,.35)}
+.f2-loja-banner h2{font-size:22px;margin-bottom:4px;word-break:break-word}
+.f2-loja-banner p{font-size:14px;opacity:.92;margin-bottom:14px}
+.f2-loja-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.f2-loja-acoes button,.f2-loja-acoes a{border:none;background:#fff;color:#14532d;font-family:inherit;font-weight:800;font-size:13px;padding:10px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-block}
+.f2-loja-acoes .f2-loja-perto{background:#f97316;color:#fff}
+.f2-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:2000}
+.f2-modal-overlay.aberto{display:flex}
+.f2-modal{background:#fff;width:100%;max-width:540px;max-height:88vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:22px 20px 28px}
+@media(min-width:600px){.f2-modal-overlay{align-items:center}.f2-modal{border-radius:22px}}
+.f2-modal h3{font-size:19px;color:#14532d;margin-bottom:4px;word-break:break-word}
+.f2-modal .f2-sub{font-size:13px;color:#6b7280;margin-bottom:14px}
+.f2-linha{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:2px solid #f3f4f6;border-radius:14px;margin-bottom:8px}
+.f2-linha.melhor{border-color:#16a34a;background:#f0fdf4}
+.f2-linha .f2-mercado{font-weight:800;color:#1f2937;word-break:break-word}
+.f2-linha .f2-detalhe{font-size:12px;color:#6b7280;margin-top:2px}
+.f2-linha .f2-preco{font-size:18px;font-weight:800;color:#16a34a;white-space:nowrap;text-align:right}
+.f2-linha .f2-economia{font-size:12px;font-weight:700;color:#ea580c;white-space:nowrap;text-align:right}
+.f2-fechar{width:100%;margin-top:12px;padding:14px;border:none;border-radius:14px;background:#14532d;color:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.f2-qr-box{display:flex;justify-content:center;padding:14px;background:#fff;border:2px dashed #d1d5db;border-radius:16px;margin-bottom:12px;min-height:120px;align-items:center;text-align:center;color:#6b7280;font-size:14px}
+.f2-qr-box img,.f2-qr-box canvas{max-width:240px;height:auto}
+.f2-link{word-break:break-all;background:#f3f4f6;border-radius:12px;padding:10px 12px;font-size:13px;color:#374151;margin-bottom:12px}
+.f2-modal-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.f2-modal-acoes button{flex:1;min-width:120px;padding:12px;border:none;border-radius:12px;font-family:inherit;font-weight:800;font-size:14px;cursor:pointer;background:#f97316;color:#fff}
+.f2-modal-acoes button.secundario{background:#e5e7eb;color:#374151}
+.f2-cesta-badge{position:absolute;top:2px;right:calc(50% - 26px);background:#f97316;color:#fff;font-size:10px;font-weight:800;min-width:18px;height:18px;line-height:18px;border-radius:10px;padding:0 4px;display:none}
+#nav-cesta{position:relative}
+.f2-add-manual{display:flex;gap:8px;margin-bottom:16px}
+.f2-add-manual input{flex:1;min-width:0;padding:12px;border:2px solid #e5e7eb;border-radius:12px;font-family:inherit;font-size:15px}
+.f2-add-manual button{padding:12px 16px;border:none;border-radius:12px;background:#f97316;color:#fff;font-family:inherit;font-weight:800;cursor:pointer}
+.f2-cesta-item{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.f2-cesta-item .f2-nome{flex:1;font-weight:700;color:#1f2937;word-break:break-word}
+.f2-qtd{display:flex;align-items:center;gap:6px}
+.f2-qtd button{width:32px;height:32px;border:2px solid #e5e7eb;background:#fff;border-radius:10px;font-size:17px;font-weight:800;cursor:pointer;color:#14532d}
+.f2-qtd input{width:48px;text-align:center;padding:7px 2px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;font-size:15px;font-weight:700}
+.f2-remover{border:none;background:none;font-size:18px;cursor:pointer;padding:4px}
+.f2-total-card{background:#fff;border:2px solid #f3f4f6;border-radius:16px;padding:14px 16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.f2-total-card.melhor{border-color:#16a34a;background:#f0fdf4}
+.f2-total-topo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.f2-total-mercado{font-weight:800;color:#1f2937;word-break:break-word}
+.f2-total-valor{font-size:20px;font-weight:800;color:#16a34a;white-space:nowrap}
+.f2-total-detalhe{font-size:13px;color:#6b7280;margin-top:4px}
+.f2-aviso{background:#fff7ed;border:2px solid #fed7aa;color:#9a3412;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.f2-vazio{text-align:center;color:#6b7280;padding:28px 16px;font-size:15px}
+</style>
+<script>
+(function(){
+var lojaParam='';
+try{lojaParam=(new URLSearchParams(window.location.search).get('loja')||'').trim();}catch(e){}
+function normTexto(s){return normalizar(s||'').replace(/\s+/g,' ').trim();}
+function fonte(){return (typeof ofertasRemotas!=='undefined'&&ofertasRemotas)?ofertasRemotas:offers;}
+function linkDaLoja(mercado){return window.location.origin+window.location.pathname+'?loja='+encodeURIComponent(mercado);}
+function grupoDoProduto(produto){
+  var chave=normTexto(produto),porMercado={};
+  fonte().forEach(function(o){
+    if(normTexto(o.productName)!==chave)return;
+    var preco=Number(o.price);if(!isFinite(preco))return;
+    var mk=normTexto(o.storeName);
+    if(!porMercado[mk]||preco<porMercado[mk].preco)porMercado[mk]={mercado:o.storeName,bairro:o.bairro||'',produto:o.productName,preco:preco};
+  });
+  return Object.keys(porMercado).map(function(k){return porMercado[k];}).sort(function(a,b){return a.preco-b.preco;});
+}
+function copiarTexto(texto,msg){
+  function ok(){showToast(msg||'📋 Link copiado!');}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(texto).then(ok).catch(function(){copiarFallback();});}
+  else copiarFallback();
+  function copiarFallback(){var ta=document.createElement('textarea');ta.value=texto;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){showToast('Copie o link: '+texto);}ta.remove();}
+}
+var overlay=document.createElement('div');overlay.className='f2-modal-overlay';overlay.id='f2ModalOverlay';
+overlay.innerHTML='<div class="f2-modal" id="f2Modal" role="dialog" aria-modal="true"></div>';
+document.body.appendChild(overlay);
+overlay.addEventListener('click',function(ev){if(ev.target===overlay)fecharModal();});
+function abrirModal(html){document.getElementById('f2Modal').innerHTML=html;overlay.classList.add('aberto');}
+function fecharModal(){overlay.classList.remove('aberto');}
+function botaoFechar(modal){var b=modal.querySelector('.f2-fechar');if(b)b.addEventListener('click',fecharModal);}
+function abrirComparativo(produto){
+  var grupo=grupoDoProduto(produto);
+  if(grupo.length<2){showToast('Só há um mercado com esse produto por enquanto.');return;}
+  var maior=grupo[grupo.length-1].preco;
+  var linhas=grupo.map(function(g,i){
+    var dif=maior-g.preco,pct=maior>0?Math.round(dif/maior*100):0;
+    var eco=dif>0.004?'economia de '+formatPreco(dif)+' ('+pct+'%)':(grupo[0].preco<maior?'mais caro':'mesmo preço');
+    return '<div class="f2-linha'+(i===0?' melhor':'')+'"><div><div class="f2-mercado">'+(i===0?'🏆 ':'')+escapeHtml(g.mercado)+'</div>'+(g.bairro?'<div class="f2-detalhe">📍 '+escapeHtml(g.bairro)+'</div>':'')+'</div><div><div class="f2-preco">'+formatPreco(g.preco)+'</div><div class="f2-economia">'+eco+'</div></div></div>';
+  }).join('');
+  abrirModal('<h3>⚖️ Comparar: '+escapeHtml(grupo[0].produto)+'</h3><div class="f2-sub">'+grupo.length+' mercados, do menor para o maior preço. Economia calculada em relação ao mais caro.</div>'+linhas+'<button class="f2-fechar">Fechar</button>');
+  botaoFechar(document.getElementById('f2Modal'));
+}
+function abrirQR(mercado){
+  var link=linkDaLoja(mercado);
+  abrirModal('<h3>📷 QR da loja</h3><div class="f2-sub">'+escapeHtml(mercado)+' — cole este QR no encarte ou na vitrine. Quem escanear vê as ofertas desta loja no Radar.</div><div class="f2-qr-box" id="f2QrBox">Gerando QR…</div><div class="f2-link">'+escapeHtml(link)+'</div><div class="f2-modal-acoes"><button id="f2QrBaixar">⬇️ Baixar QR</button><button id="f2QrCompartilhar">📤 Compartilhar</button><button id="f2QrCopiar" class="secundario">📋 Copiar link</button></div><button class="f2-fechar">Fechar</button>');
+  var modal=document.getElementById('f2Modal');botaoFechar(modal);
+  var box=document.getElementById('f2QrBox');
+  try{
+    if(typeof QRCode==='undefined')throw new Error('biblioteca QR indisponível');
+    box.innerHTML='';new QRCode(box,{text:link,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
+  }catch(e){box.innerHTML='Não foi possível gerar o QR agora. Use o link copiável abaixo.';}
+  function imagemQR(){var c=box.querySelector('canvas');if(c)return c.toDataURL('image/png');var img=box.querySelector('img');return img?img.src:'';}
+  document.getElementById('f2QrBaixar').addEventListener('click',function(){
+    var src=imagemQR();if(!src){copiarTexto(link);return;}
+    var a=document.createElement('a');a.href=src;a.download='qr-loja.png';document.body.appendChild(a);a.click();a.remove();showToast('⬇️ QR baixado!');
+  });
+  document.getElementById('f2QrCopiar').addEventListener('click',function(){copiarTexto(link,'📋 Link da loja copiado!');});
+  document.getElementById('f2QrCompartilhar').addEventListener('click',function(){
+    var src=imagemQR();
+    function compartilharLink(){if(navigator.share)navigator.share({title:'Ofertas de '+mercado,text:'Veja as ofertas de '+mercado+' no Radar de Ofertas:',url:link}).catch(function(){});else copiarTexto(link,'📋 Link da loja copiado!');}
+    if(src&&navigator.canShare&&window.File&&window.fetch){
+      fetch(src).then(function(r){return r.blob();}).then(function(blob){
+        var arq=new File([blob],'qr-loja.png',{type:'image/png'});
+        if(navigator.canShare({files:[arq]}))return navigator.share({title:'QR da loja '+mercado,text:'Ofertas de '+mercado+': '+link,files:[arq]});
+        compartilharLink();
+      }).catch(compartilharLink);
+    }else compartilharLink();
+  });
+}
+var cesta=[];
+try{cesta=JSON.parse(localStorage.getItem('cesta_radar_v1')||'[]');if(!Array.isArray(cesta))cesta=[];}catch(e){cesta=[];}
+cesta=cesta.filter(function(i){return i&&i.produto;}).map(function(i){return{produto:String(i.produto),chave:normTexto(i.produto),qtd:Math.max(1,parseInt(i.qtd,10)||1)};});
+function salvarCesta(){try{localStorage.setItem('cesta_radar_v1',JSON.stringify(cesta));}catch(e){}atualizarBadgeCesta();}
+function atualizarBadgeCesta(){var b=document.getElementById('f2CestaBadge');if(!b)return;var n=cesta.reduce(function(s,i){return s+i.qtd;},0);b.textContent=n;b.style.display=n?'block':'none';}
+function adicionarNaCesta(produto){
+  var chave=normTexto(produto),item=null;
+  cesta.forEach(function(i){if(i.chave===chave)item=i;});
+  if(item)item.qtd=Math.min(99,item.qtd+1);else cesta.push({produto:produto,chave:chave,qtd:1});
+  salvarCesta();showToast('🧺 '+produto+' entrou na cesta!');
+  var tela=document.getElementById('screen-cesta');if(tela&&tela.classList.contains('active'))renderCesta();
+}
+function precoNoMercado(chave,mercadoChave){
+  var melhor=null;
+  fonte().forEach(function(o){if(normTexto(o.productName)===chave&&normTexto(o.storeName)===mercadoChave){var p=Number(o.price);if(isFinite(p)&&(melhor===null||p<melhor))melhor=p;}});
+  return melhor;
+}
+function renderCesta(){
+  var boxItens=document.getElementById('f2CestaItens'),boxTotais=document.getElementById('f2CestaTotais');
+  if(!boxItens||!boxTotais)return;
+  if(!cesta.length){boxItens.innerHTML='<div class="f2-vazio">🧺 Sua cesta está vazia.<br>Toque em “+ Cesta” numa oferta ou adicione um item acima.</div>';boxTotais.innerHTML='';return;}
+  boxItens.innerHTML=cesta.map(function(item,i){
+    return '<div class="f2-cesta-item"><div class="f2-nome">'+escapeHtml(item.produto)+'</div><div class="f2-qtd"><button data-acao="menos" data-i="'+i+'" aria-label="Diminuir">−</button><input type="number" min="1" max="99" value="'+item.qtd+'" data-i="'+i+'" aria-label="Quantidade"><button data-acao="mais" data-i="'+i+'" aria-label="Aumentar">+</button></div><button class="f2-remover" data-acao="remover" data-i="'+i+'" aria-label="Remover">🗑️</button></div>';
+  }).join('');
+  boxItens.querySelectorAll('button[data-acao]').forEach(function(b){b.addEventListener('click',function(){
+    var i=Number(b.dataset.i);if(!cesta[i])return;
+    if(b.dataset.acao==='mais')cesta[i].qtd=Math.min(99,cesta[i].qtd+1);
+    if(b.dataset.acao==='menos')cesta[i].qtd=Math.max(1,cesta[i].qtd-1);
+    if(b.dataset.acao==='remover')cesta.splice(i,1);
+    salvarCesta();renderCesta();
+  });});
+  boxItens.querySelectorAll('input[data-i]').forEach(function(inp){inp.addEventListener('change',function(){
+    var i=Number(inp.dataset.i);if(!cesta[i])return;
+    cesta[i].qtd=Math.min(99,Math.max(1,parseInt(inp.value,10)||1));salvarCesta();renderCesta();
+  });});
+  var mercados={},semNenhuma=[];
+  fonte().forEach(function(o){var mk=normTexto(o.storeName);if(mk&&!mercados[mk])mercados[mk]={nome:o.storeName,chave:mk,total:0,encontrados:0,faltantes:[]};});
+  cesta.forEach(function(item){if(!grupoDoProduto(item.produto).length)semNenhuma.push(item.produto);});
+  var lista=Object.keys(mercados).map(function(k){return mercados[k];});
+  lista.forEach(function(m){cesta.forEach(function(item){
+    var p=precoNoMercado(item.chave,m.chave);
+    if(p===null)m.faltantes.push(item.produto);else{m.total+=p*item.qtd;m.encontrados++;}
+  });});
+  lista.sort(function(a,b){return b.encontrados-a.encontrados||a.total-b.total;});
+  var html='<h3 class="section-title" style="margin-top:20px">🏪 Total por mercado</h3>';
+  if(semNenhuma.length)html+='<div class="f2-aviso">⚠️ Sem oferta encontrada em nenhum mercado: <strong>'+semNenhuma.map(escapeHtml).join(', ')+'</strong>. Esses itens não entram em nenhum total.</div>';
+  if(!lista.length)html+='<div class="f2-aviso">Ainda não há ofertas carregadas para calcular os totais. Volte ao Radar e aguarde o carregamento.</div>';
+  html+=lista.map(function(m,i){
+    var melhor=i===0&&m.encontrados>0;
+    return '<div class="f2-total-card'+(melhor?' melhor':'')+'"><div class="f2-total-topo"><div class="f2-total-mercado">'+(melhor?'🏆 ':'')+escapeHtml(m.nome)+(melhor?' — menor total':'')+'</div><div class="f2-total-valor">'+formatPreco(m.total)+'</div></div><div class="f2-total-detalhe">'+m.encontrados+' de '+cesta.length+' itens encontrados'+(m.faltantes.length?' · faltam: '+m.faltantes.map(escapeHtml).join(', '):' · cesta completa ✅')+'</div></div>';
+  }).join('');
+  html+='<div class="f2-total-detalhe">O total de cada mercado soma só os itens encontrados nele, usando a oferta mais barata daquele produto no mercado. Item faltante não ganha preço inventado.</div>';
+  boxTotais.innerHTML=html;
+}
+var telaRanking=document.getElementById('screen-ranking');
+var telaCesta=document.createElement('section');telaCesta.className='screen';telaCesta.id='screen-cesta';
+telaCesta.innerHTML='<h3 class="section-title">🧺 Minha cesta</h3><div class="f2-add-manual"><input id="f2ItemManual" type="text" maxlength="80" placeholder="Adicionar item, ex.: Arroz 5kg"><button id="f2AddManual">Adicionar</button></div><div id="f2CestaItens"></div><div id="f2CestaTotais"></div>';
+if(telaRanking&&telaRanking.parentNode)telaRanking.parentNode.insertBefore(telaCesta,telaRanking);else document.body.appendChild(telaCesta);
+document.getElementById('f2AddManual').addEventListener('click',function(){
+  var inp=document.getElementById('f2ItemManual'),nome=inp.value.trim();
+  if(!nome){showToast('Digite o nome do item.');return;}
+  inp.value='';adicionarNaCesta(nome);renderCesta();
+});
+var navRanking=document.getElementById('nav-ranking');
+var navCesta=document.createElement('button');navCesta.className='nav-item';navCesta.id='nav-cesta';
+navCesta.innerHTML='<span class="nav-icon">🧺</span><span>Cesta</span><span class="f2-cesta-badge" id="f2CestaBadge">0</span>';
+navCesta.addEventListener('click',function(){showScreen('cesta');renderCesta();});
+if(navRanking&&navRanking.parentNode)navRanking.parentNode.insertBefore(navCesta,navRanking);
+if(lojaParam){
+  document.title='Ofertas de '+lojaParam+' — Radar de Ofertas SP';
+  var telaRadar=document.getElementById('screen-radar');
+  var banner=document.createElement('div');banner.className='f2-loja-banner';
+  banner.innerHTML='<h2>🏪 '+escapeHtml(lojaParam)+'</h2><p>Você está vendo as ofertas desta loja no Radar de Ofertas. Quer comparar com os mercados perto de você?</p><div class="f2-loja-acoes"><a class="f2-loja-perto" href="'+escapeHtml(window.location.pathname)+'">📡 Ver ofertas perto de mim</a><button id="f2BannerQR">📷 QR da loja</button><button id="f2BannerCompartilhar">📤 Compartilhar loja</button></div>';
+  if(telaRadar)telaRadar.insertBefore(banner,telaRadar.firstChild);
+  var titulo=document.querySelector('#screen-radar .section-title');if(titulo)titulo.textContent='🏷️ Ofertas de '+lojaParam;
+  document.getElementById('f2BannerQR').addEventListener('click',function(){abrirQR(lojaParam);});
+  document.getElementById('f2BannerCompartilhar').addEventListener('click',function(){
+    var link=linkDaLoja(lojaParam);
+    if(navigator.share)navigator.share({title:'Ofertas de '+lojaParam,text:'Veja as ofertas de '+lojaParam+' no Radar de Ofertas:',url:link}).catch(function(){});
+    else copiarTexto(link,'📋 Link da loja copiado!');
+  });
+}
+var avisoLoja=document.createElement('div');avisoLoja.className='f2-aviso';avisoLoja.style.display='none';
+avisoLoja.textContent='Nenhuma oferta desta loja para mostrar agora. Confira a categoria e a distância selecionadas, ou toque em “Ver ofertas perto de mim”.';
+var listaOfertas=document.getElementById('offersList');
+if(listaOfertas&&listaOfertas.parentNode)listaOfertas.parentNode.insertBefore(avisoLoja,listaOfertas.nextSibling);
+function melhorarCards(){
+  var cards=document.querySelectorAll('#offersList .offer-card'),visiveis=0;
+  cards.forEach(function(card){
+    var tituloEl=card.querySelector('.offer-title'),mercadoEl=card.querySelector('.offer-market');
+    if(!tituloEl||!mercadoEl)return;
+    var produto=tituloEl.textContent.trim();
+    var mercado=mercadoEl.textContent.replace(/^[^A-Za-zÀ-ÿ0-9]+/,'').split('·')[0].trim();
+    if(lojaParam){
+      var daLoja=normTexto(mercado)===normTexto(lojaParam);
+      card.style.display=daLoja?'':'none';if(daLoja)visiveis++;
+    }else visiveis++;
+    if(card.dataset.f2)return;card.dataset.f2='1';
+    var grupo=grupoDoProduto(produto);
+    if(grupo.length>=2){
+      var meu=null;grupo.forEach(function(g){if(normTexto(g.mercado)===normTexto(mercado))meu=g;});
+      if(meu&&meu.preco<=grupo[0].preco+0.004){
+        var selo=document.createElement('span');selo.className='f2-badge-menor';selo.textContent='🏆 Menor preço';
+        var info=card.querySelector('.offer-info');if(info)info.insertBefore(selo,info.firstChild);
+      }
+    }
+    var acoes=document.createElement('div');acoes.className='f2-acoes';
+    if(grupo.length>=2){
+      var bComparar=document.createElement('button');bComparar.className='f2-btn f2-btn-comparar';bComparar.textContent='⚖️ Comparar ('+grupo.length+' mercados)';
+      bComparar.addEventListener('click',function(){abrirComparativo(produto);});acoes.appendChild(bComparar);
+    }
+    var bCesta=document.createElement('button');bCesta.className='f2-btn f2-btn-cesta';bCesta.textContent='🧺 + Cesta';
+    bCesta.addEventListener('click',function(){adicionarNaCesta(produto);});acoes.appendChild(bCesta);
+    var bQR=document.createElement('button');bQR.className='f2-btn';bQR.textContent='📷 QR da loja';
+    bQR.addEventListener('click',function(){abrirQR(mercado);});acoes.appendChild(bQR);
+    var info2=card.querySelector('.offer-info');(info2||card).appendChild(acoes);
+  });
+  avisoLoja.style.display=(lojaParam&&cards.length&&!visiveis)?'block':'none';
+}
+var timerF2=null;
+if(listaOfertas&&window.MutationObserver){
+  new MutationObserver(function(){
+    clearTimeout(timerF2);
+    timerF2=setTimeout(function(){melhorarCards();var t=document.getElementById('screen-cesta');if(t&&t.classList.contains('active'))renderCesta();},60);
+  }).observe(listaOfertas,{childList:true});
+}
+melhorarCards();atualizarBadgeCesta();renderCesta();
+})();
+</script>
 </body>
 </html>
