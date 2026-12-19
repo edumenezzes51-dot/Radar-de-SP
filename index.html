@@ -154,24 +154,8 @@
             font-weight: bold; margin-top: 10px; cursor: pointer;
         }
 
-        /* Carteira */
-        .wallet-card {
-            background: linear-gradient(135deg, #1a2a1a, #0a1a0a);
-            border-radius: var(--radius);
-            padding: 25px;
-            text-align: center;
-            margin-bottom: 20px;
-            border: 1px solid var(--primary);
-        }
-        .points { font-size: 2.5rem; font-weight: bold; color: var(--primary); }
-        .rank-badge {
-            background: var(--secondary);
-            color: #000;
-            padding: 5px 10px;
-            border-radius: 20px;
-            font-size: 0.7rem;
-            font-weight: bold;
-        }
+        /* Ranking */
+        
 
         /* Ranking */
         .ranking-list {
@@ -219,7 +203,7 @@
     <div class="logo">RADAR DE <span>OFERTAS</span></div>
     <div class="user-stats">
         <div>🏆 <span id="userRank">#--</span></div>
-        <div>⭐ <span id="userPoints">0</span></div>
+        
     </div>
 </div>
 
@@ -249,7 +233,7 @@
 
     <!-- Mensagem para incentivar postagem -->
     <div id="callToAction" style="text-align: center; padding: 20px; opacity: 0.7;">
-        ⭐ Seja o primeiro a postar uma oferta no seu bairro!
+        ⭐ Seja o primeiro a postar uma oferta no seu bairro!<br><button class="btn-primary" style="margin-top:15px;" onclick="changePage('postPage', document.querySelectorAll('.nav-btn')[1])">Postar oferta agora</button>
     </div>
 </div>
 
@@ -280,41 +264,26 @@
         <button class="btn-secondary" onclick="getStoreLocation()" style="margin-top: 0;">📱 Capturar localização</button>
         <div id="locationStatus" style="font-size: 0.7rem; margin-top: 5px; color: var(--primary);"></div>
     </div>
-    <button class="btn-primary" onclick="publishOffer()">🚀 Publicar Oferta +10 RC</button>
+    <button class="btn-primary" onclick="publishOffer()">🚀 Publicar Oferta</button>
     <p style="text-align: center; font-size: 0.7rem; margin-top: 10px; opacity: 0.6;">
         ⭐ Ofertas verificadas por moderadores ganham destaque
     </p>
 </div>
 
-<!-- Página Carteira & Ranking -->
+<!-- Página Ranking -->
 <div id="walletPage" class="page">
-    <div class="wallet-card">
-        <div>💰 SEUS RADAR COINS</div>
-        <div class="points" id="walletPoints">0</div>
-        <div>≈ <span id="ticketsCount">0</span> bilhetes para o sorteio mensal</div>
-        <div style="margin-top: 10px;"><span class="rank-badge" id="userRankBadge">Iniciante</span></div>
-    </div>
-
     <h2>🏆 Ranking SP</h2>
     <div class="ranking-list" id="rankingList">
         <div style="text-align: center; padding: 20px;">Carregando ranking...</div>
     </div>
 
-    <div style="margin-top: 20px;">
-        <h2>🎁 Sorteio Mensal</h2>
-        <div style="background: var(--bg-card); border-radius: var(--radius); padding: 15px; text-align: center;">
-            <div style="font-size: 2rem;">🎫</div>
-            <div>Cada publicação = 1 bilhete</div>
-            <div style="font-size: 0.8rem; margin-top: 5px;">Prêmio: R$ 50 em compras</div>
-            <div style="font-size: 0.7rem; margin-top: 10px;">Próximo sorteio: 1º de cada mês</div>
-        </div>
-    </div>
+    
 </div>
 
 <nav class="bottom-nav">
     <div class="nav-btn active" onclick="changePage('radarPage', this)"><span>📡</span>Radar</div>
     <div class="nav-btn" onclick="changePage('postPage', this)"><span>➕</span>Postar</div>
-    <div class="nav-btn" onclick="changePage('walletPage', this)"><span>💰</span>Carteira</div>
+    <div class="nav-btn" onclick="changePage('walletPage', this)"><span>🏆</span>Ranking</div>
 </nav>
 
 <script>
@@ -323,11 +292,10 @@
         id: 'user_' + Math.random().toString(36).substr(2, 8),
         name: 'Você',
         points: parseInt(localStorage.getItem('userPoints') || '0'),
-        tickets: 0,
         joinedAt: new Date().toISOString()
     };
     
-    let userLocation = null;
+    let userLocation = null; let locationFailed = false;
     let offers = JSON.parse(localStorage.getItem('offers_sp') || '[]');
     let users = JSON.parse(localStorage.getItem('users_sp') || '[]');
     let currentRadius = 3;
@@ -352,38 +320,19 @@
         updateUI();
     }
     
-    // Calcular bilhetes (1 bilhete = 100 pontos)
-    function updateTickets() {
-        currentUser.tickets = Math.floor(currentUser.points / 100);
-    }
+    
     
     // ==================== GEOLOCALIZAÇÃO ====================
-    function initLocation() {
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                    showToast('📍 Localização ativada! Vendo ofertas perto de você');
-                    renderOffers();
-                },
-                () => {
-                    showToast('⚠️ Ative a localização para ver ofertas próximas', true);
-                    renderOffers();
-                }
-            );
-        }
-    }
+    function initLocation() { if (!navigator.geolocation) { locationFailed = true; renderOffers(); return; } locationFailed = false; renderOffers(); navigator.geolocation.getCurrentPosition((pos) => { userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude }; locationFailed = false; showToast('📍 Localização ativada! Vendo ofertas perto de você'); renderOffers(); }, () => { locationFailed = true; showToast('⚠️ GPS não localizado. Permita a localização e toque para tentar de novo.', true); renderOffers(); }, { timeout: 10000 }); }
     
     let tempStoreLoc = null;
-    function getStoreLocation() {
-        navigator.geolocation.getCurrentPosition(
+    function getStoreLocation() { if (!navigator.geolocation) { document.getElementById('locationStatus').innerHTML = 'GPS não localizado. Permita a localização e toque para tentar de novo.'; return; } navigator.geolocation.getCurrentPosition(
             (pos) => {
                 tempStoreLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                 document.getElementById('locationStatus').innerHTML = '✅ Localização capturada!';
                 showToast('📍 Localização do mercado salva');
             },
-            () => showToast('Erro ao capturar localização', true)
-        );
+            () => { document.getElementById('locationStatus').innerHTML = 'GPS não localizado. Permita a localização e toque para tentar de novo.'; showToast('Erro ao capturar localização', true); }, { timeout: 10000 });
     }
     
     // ==================== CÁLCULO DE DISTÂNCIA ====================
@@ -425,10 +374,9 @@
         
         // Ganha pontos
         currentUser.points += 10;
-        updateTickets();
         updateUserPoints();
         
-        showToast(`✅ Oferta publicada! +10 RC`);
+        showToast(`✅ Oferta publicada!`);
         
         // Limpar formulário
         document.getElementById('storeName').value = '';
@@ -446,10 +394,7 @@
         const container = document.getElementById('offersList');
         const cta = document.getElementById('callToAction');
         
-        if (!userLocation) {
-            container.innerHTML = '<div class="empty-state">📍 Ativando GPS...</div>';
-            return;
-        }
+        if (!userLocation) { container.innerHTML = locationFailed ? '<div class="empty-state">📍 GPS não localizado. Permita a localização e toque para tentar de novo.<br><button class="btn-primary" style="margin-top:15px;" onclick="initLocation()">Tentar de novo</button></div>' : '<div class="empty-state">📍 Ativando GPS...</div>'; return; }
         
         let filtered = offers.filter(o => o.location).map(o => {
             o.distance = calculateDistance(userLocation.lat, userLocation.lng, o.location.lat, o.location.lng);
@@ -463,7 +408,7 @@
         filtered.sort((a, b) => a.distance - b.distance);
         
         if (filtered.length === 0) {
-            container.innerHTML = '<div class="empty-state">✨ Nenhuma oferta encontrada neste raio. Seja o primeiro a postar!</div>';
+            container.innerHTML = '<div class="empty-state">✨ Nenhuma oferta encontrada neste raio. Seja o primeiro a postar!<br><button class="btn-primary" style="margin-top:15px;" onclick="changePage(\'postPage\', document.querySelectorAll(\'.nav-btn\')[1])">Postar oferta agora</button></div>';
             cta.style.display = 'block';
             return;
         }
@@ -520,15 +465,14 @@
         container.innerHTML = sorted.map((user, idx) => `
             <div class="rank-item">
                 <div>${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx+1}º`} ${user.name}</div>
-                <div>⭐ ${user.points} RC</div>
+                <div>⭐ ${user.points} pontos</div>
             </div>
         `).join('');
         
         // Posição do usuário atual
         const userRank = sorted.findIndex(u => u.id === currentUser.id) + 1;
         document.getElementById('userRank').innerText = userRank || '--';
-        document.getElementById('userRankBadge').innerText = getRankTitle(userRank);
-    }
+            }
     
     function getRankTitle(rank) {
         if (rank === 1) return '🏆 Lenda SP';
@@ -540,10 +484,7 @@
     
     // ==================== UI ====================
     function updateUI() {
-        document.getElementById('userPoints').innerText = currentUser.points;
-        document.getElementById('walletPoints').innerText = currentUser.points;
-        document.getElementById('ticketsCount').innerText = currentUser.tickets;
-        renderRanking();
+                                renderRanking();
     }
     
     function showToast(msg, isError = false) {
@@ -583,7 +524,6 @@
     
     // ==================== INICIALIZAÇÃO ====================
     function init() {
-        updateTickets();
         updateUserPoints();
         initLocation();
         renderRanking();
@@ -610,7 +550,7 @@
     }
     
     // Exportar funções globais
-    window.changePage = changePage;
+    window.changePage = changePage; window.initLocation = initLocation;
     window.publishOffer = publishOffer;
     window.getStoreLocation = getStoreLocation;
     
