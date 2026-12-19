@@ -155,7 +155,7 @@ let ofertasRemotas = null;
 let offers = JSON.parse(localStorage.getItem('offers_sp') || '[]');
 let users = JSON.parse(localStorage.getItem('users_sp') || '[]');
 let currentUser = { name:'Você', points: parseInt(localStorage.getItem('my_points') || '0') };
-const CATEGORIAS_VALIDAS = ['Mercearia','Açougue','Hortifruti','Bebidas','Padaria','Outros'];
+offers = offers.filter(function(o){ return o && o.storeName && o.productName && isFinite(Number(o.price)); }); var nomesVistos = {}; users = users.filter(function(u){ if (!u || !u.name || typeof u.points !== 'number' || nomesVistos[u.name]) return false; nomesVistos[u.name] = true; return true; }); const CATEGORIAS_VALIDAS = ['Mercearia','Açougue','Hortifruti','Bebidas','Padaria','Outros'];
 if (offers.length === 0) { offers = [{ id:1, storeName:'Supermercado Exemplo - Vila Mariana', productName:'Arroz Camil 5kg', price:22.90, category:'Mercearia', bairro:'Vila Mariana', location:{lat:-23.5894,lng:-46.6346}, verified:true, timestamp:Date.now() }]; saveOffers(); }
 if (users.length === 0) { users = [{name:'Maria Silva',points:1250},{name:'João Santos',points:980},{name:'Ana Costa',points:750},{name:'Você',points:currentUser.points}]; saveUsers(); }
 function saveOffers() { localStorage.setItem('offers_sp', JSON.stringify(offers)); }
